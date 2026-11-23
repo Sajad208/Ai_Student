@@ -1,0 +1,327 @@
+require("dotenv").config();
+
+const express = require("express");
+const sql = require("mssql");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+const multer = require("multer");
+const { randomUUID } = require("crypto");
+const { createClient } = require("@supabase/supabase-js");
+
+const connect = require("./db.js");
+
+const app = express();
+app.use(express.json());
+connect();
+
+// ---------------------------------------------------------------
+// Helpers / config
+// ---------------------------------------------------------------
+
+const getPool = () => sql.connect(connect.config);
+
+// Supabase client (backend only: the service key must NEVER reach the frontend)
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_KEY
+);
+const BUCKET = process.env.SUPABASE_BUCKET || "student-files";
+
+// Allowed file types -> extension used in the storage path
+const ALLOWED_TYPES = {
+    "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "text/plain": ".txt",
+};
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB (Supabase free plan allows up to 50 MB)
+
+// multer keeps the file in memory, then we send it to Supabase
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_FILE_SIZE },
+    fileFilter: (req, file, cb) => {
+        if (!ALLOWED_TYPES[file.mimetype]) {
+            return cb(new Error("UNSUPPORTED_TYPE"));
+        }
+        cb(null, true);
+    },
+});
+
+// ---------------------------------------------------------------
+// Auth middleware: reads "Authorization: Bearer <token>"
+// ---------------------------------------------------------------
+
+function auth(req, res, next) {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+
+    if (!token) {
+        return res.status(401).json({ error: "token required" });
+    }
+
+    try {
+        req.user = jwt.verify(token, process.env.JWT_SECRET);
+        next();
+    } catch (err) {
+        res.status(401).json({ error: "invalid or expired token" });
+    }
+}
+
+// ---------------------------------------------------------------
+// Demo / test routes
+// ---------------------------------------------------------------
+
+app.get("/hello", (req, res) => {
+    res.send("hello");
+});
+
+app.get("/test-db", async (req, res) => {
+    try {
+        const pool = await getPool();
+        const result = await pool.request().query(
+            "SELECT COUNT(*) AS total FROM users"
+        );
+        res.json(result.recordset[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// Never return password_hash
+app.get("/students", async (req, res) => {
+    try {
+        const pool = await getPool();
+        const result = await pool.request().query(
+            "SELECT id, name, email FROM users"
+        );
+        res.json(result.recordset);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: error.message });
+    }
+});
+
+// ---------------------------------------------------------------
+// Register / Login
+// ---------------------------------------------------------------
+
+app.post("/register", async (req, res) => {
+    try {
+      const { name, email, password } = req.body || {};
+
+        if (!name || !email || !password || password.length < 6) {
+            return res.status(400).json({ error: "invalid input" });
+        }
+
+        const pool = await getPool();
+        const hash = await bcrypt.hash(password, 10);
+
+        await pool.request()
+            .input("name", sql.NVarChar, name)
+            .input("email", sql.NVarChar, email)
+            .input("hash", sql.NVarChar, hash)
+            .query(
+                "INSERT INTO users (name, email, password_hash) VALUES (@name, @email, @hash)"
+            );
+
+        res.status(201).json({ message: "registered" });
+    } catch (err) {
+        if (err.number === 2627 || err.number === 2601) {
+            return res.status(409).json({ error: "email already registered" });
+        }
+        console.error(err);
+        res.status(500).json({ error: "registration failed" });
+    }
+});
+
+app.post("/login", async (req, res) => {
+    try {
+      const { email, password } = req.body || {};
+
+        if (!email || !password) {
+            return res.status(400).json({ error: "invalid input" });
+        }
+
+        const pool = await getPool();
+        const result = await pool.request()
+            .input("email", sql.NVarChar, email)
+            .query("SELECT id, name, password_hash FROM users WHERE email = @email");
+
+        const user = result.recordset[0];
+        if (!user) {
+            return res.status(401).json({ error: "invalid credentials" });
+        }
+
+        const ok = await bcrypt.compare(password, user.password_hash);
+        if (!ok) {
+            return res.status(401).json({ error: "invalid credentials" });
+        }
+
+        const token = jwt.sign(
+            { id: user.id },
+            process.env.JWT_SECRET,
+            { expiresIn: "7d" }
+        );
+
+        res.json({ token, name: user.name });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "login failed" });
+    }
+});
+
+// ---------------------------------------------------------------
+// Files: upload / list / delete
+// ---------------------------------------------------------------
+
+// Upload: multipart/form-data, field name = "file"
+app.post("/upload", auth, upload.single("file"), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: "file is required (field name: file)" });
+    }
+
+    const file = req.file;
+    const userId = req.user.id;
+
+    // multer reads names as latin1, so Arabic names need this fix
+    const originalName = Buffer.from(file.originalname, "latin1").toString("utf8");
+
+    // ASCII-safe unique path inside the bucket: <userId>/<uuid>.<ext>
+    const storagePath = `${userId}/${randomUUID()}${ALLOWED_TYPES[file.mimetype]}`;
+
+    try {
+        // 1) Upload to Supabase Storage
+        const { error: uploadError } = await supabase.storage
+            .from(BUCKET)
+            .upload(storagePath, file.buffer, {
+                contentType: file.mimetype,
+                upsert: false,
+                
+            });
+            
+
+        if (uploadError) throw uploadError;
+
+        // 2) Get the file URL (the bucket must be Public)
+        const { data } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
+        const fileUrl = data.publicUrl;
+
+        // 3) Save the record in SQL Server
+        try {
+            const pool = await getPool();
+            const result = await pool.request()
+                .input("userId", sql.Int, userId)
+                .input("originalName", sql.NVarChar, originalName)
+                .input("storagePath", sql.NVarChar, storagePath)
+                .input("fileUrl", sql.NVarChar, fileUrl)
+                .input("mimeType", sql.NVarChar, file.mimetype)
+                .input("sizeBytes", sql.BigInt, file.size)
+                .query(`
+                    INSERT INTO files
+                        (user_id, original_name, storage_path, file_url, mime_type, size_bytes, status)
+                    OUTPUT INSERTED.id
+                    VALUES
+                        (@userId, @originalName, @storagePath, @fileUrl, @mimeType, @sizeBytes, 'uploaded')
+                `);
+
+            res.status(201).json({
+                id: result.recordset[0].id,
+                original_name: originalName,
+                file_url: fileUrl,
+                mime_type: file.mimetype,
+                size_bytes: file.size,
+                status: "uploaded",
+            });
+        } catch (dbError) {
+            // DB failed: remove the uploaded file so nothing is left orphaned
+            await supabase.storage.from(BUCKET).remove([storagePath]);
+            throw dbError;
+        }
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "upload failed" });
+    }
+});
+
+// List the logged-in user's files (newest first)
+app.get("/files", auth, async (req, res) => {
+    try {
+        const pool = await getPool();
+        const result = await pool.request()
+            .input("userId", sql.Int, req.user.id)
+            .query(`
+                SELECT id, original_name, file_url, mime_type, size_bytes, status
+                FROM files
+                WHERE user_id = @userId
+                ORDER BY id DESC
+            `);
+
+        res.json(result.recordset);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "could not load files" });
+    }
+});
+
+// Delete a file (from Storage and from the database)
+app.delete("/files/:id", auth, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "invalid id" });
+        }
+
+        const pool = await getPool();
+
+        // The user can only delete their own files
+        const found = await pool.request()
+            .input("id", sql.Int, id)
+            .input("userId", sql.Int, req.user.id)
+            .query("SELECT storage_path FROM files WHERE id = @id AND user_id = @userId");
+
+        const row = found.recordset[0];
+        if (!row) {
+            return res.status(404).json({ error: "file not found" });
+        }
+
+        const { error: removeError } = await supabase.storage
+            .from(BUCKET)
+            .remove([row.storage_path]);
+        if (removeError) throw removeError;
+
+        // summaries are deleted automatically (ON DELETE CASCADE)
+        await pool.request()
+            .input("id", sql.Int, id)
+            .query("DELETE FROM files WHERE id = @id");
+
+        res.json({ message: "deleted" });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "delete failed" });
+    }
+});
+
+// ---------------------------------------------------------------
+// Error handler (must stay after all routes): multer errors etc.
+// ---------------------------------------------------------------
+
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(413).json({ error: "file too large (max 20MB)" });
+        }
+        return res.status(400).json({ error: err.message });
+    }
+
+    if (err && err.message === "UNSUPPORTED_TYPE") {
+        return res.status(415).json({ error: "only PDF, DOCX and TXT files are allowed" });
+    }
+
+    console.error(err);
+    res.status(500).json({ error: "server error" });
+});
+
+app.listen(3000, () => {
+    console.log("port 3000");
+});
