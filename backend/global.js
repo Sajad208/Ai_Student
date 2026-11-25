@@ -1,4 +1,7 @@
-require("dotenv").config();
+require("dotenv").config({
+    path: require("path").join(__dirname, ".env"),
+    override: true,
+});
 
 const express = require("express");
 const sql = require("mssql");
@@ -9,6 +12,7 @@ const { randomUUID } = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 
 const connect = require("./db.js");
+const { extractText, summarizeText, MAX_TOTAL_CHARS } = require("./summarizer.js");
 
 const app = express();
 app.use(express.json());
@@ -20,7 +24,7 @@ connect();
 
 const getPool = () => sql.connect(connect.config);
 
-// Supabase client (backend only: the service key must NEVER reach the frontend)
+// Supabase client (backend only: the secret key must NEVER reach the frontend)
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_KEY
@@ -33,7 +37,7 @@ const ALLOWED_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "text/plain": ".txt",
 };
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB (Supabase free plan allows up to 50 MB)
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
 // multer keeps the file in memory, then we send it to Supabase
 const upload = multer({
@@ -46,6 +50,13 @@ const upload = multer({
         cb(null, true);
     },
 });
+
+// Update a file's processing status: uploaded / processing / done / failed
+const setStatus = (pool, id, status) =>
+    pool.request()
+        .input("id", sql.Int, id)
+        .input("status", sql.VarChar, status)
+        .query("UPDATE files SET status = @status WHERE id = @id");
 
 // ---------------------------------------------------------------
 // Auth middleware: reads "Authorization: Bearer <token>"
@@ -108,7 +119,7 @@ app.get("/students", async (req, res) => {
 
 app.post("/register", async (req, res) => {
     try {
-      const { name, email, password } = req.body || {};
+        const { name, email, password } = req.body || {};
 
         if (!name || !email || !password || password.length < 6) {
             return res.status(400).json({ error: "invalid input" });
@@ -137,7 +148,7 @@ app.post("/register", async (req, res) => {
 
 app.post("/login", async (req, res) => {
     try {
-      const { email, password } = req.body || {};
+        const { email, password } = req.body || {};
 
         if (!email || !password) {
             return res.status(400).json({ error: "invalid input" });
@@ -197,9 +208,7 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
             .upload(storagePath, file.buffer, {
                 contentType: file.mimetype,
                 upsert: false,
-                
             });
-            
 
         if (uploadError) throw uploadError;
 
@@ -299,6 +308,127 @@ app.delete("/files/:id", auth, async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "delete failed" });
+    }
+});
+
+// ---------------------------------------------------------------
+// Summaries
+// ---------------------------------------------------------------
+
+// Summarize a file: download -> extract text -> Claude -> save summary
+// Optional JSON body: { "language": "en" }  (default: Arabic)
+app.post("/files/:id/summarize", auth, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+        return res.status(400).json({ error: "invalid id" });
+    }
+
+    const language = (req.body || {}).language === "en" ? "English" : "Arabic";
+
+    try {
+        const pool = await getPool();
+
+        // The user can only summarize their own files
+        const found = await pool.request()
+            .input("id", sql.Int, id)
+            .input("userId", sql.Int, req.user.id)
+            .query(`
+                SELECT id, storage_path, mime_type, status
+                FROM files
+                WHERE id = @id AND user_id = @userId
+            `);
+
+        const file = found.recordset[0];
+        if (!file) {
+            return res.status(404).json({ error: "file not found" });
+        }
+        if (file.status === "processing") {
+            return res.status(409).json({ error: "file is already being summarized" });
+        }
+
+        await setStatus(pool, id, "processing");
+
+        try {
+            // 1) Download the file from Supabase Storage
+            const { data, error: downloadError } = await supabase.storage
+                .from(BUCKET)
+                .download(file.storage_path);
+            if (downloadError) throw downloadError;
+
+            const buffer = Buffer.from(await data.arrayBuffer());
+
+            // 2) Extract the text
+            const text = await extractText(buffer, file.mime_type);
+
+            if (text.length < 50) {
+                await setStatus(pool, id, "failed");
+                return res.status(422).json({
+                    error: "no readable text found (scanned file or images only?)",
+                });
+            }
+            if (text.length > MAX_TOTAL_CHARS) {
+                await setStatus(pool, id, "failed");
+                return res.status(413).json({ error: "document is too long to summarize" });
+            }
+
+            // 3) Summarize with Claude
+            const summary = await summarizeText(text, language);
+
+            // 4) Save: keep one summary per file (replace the old one)
+            await pool.request()
+                .input("fileId", sql.Int, id)
+                .query("DELETE FROM summaries WHERE file_id = @fileId");
+
+            await pool.request()
+                .input("fileId", sql.Int, id)
+                .input("summary", sql.NVarChar(sql.MAX), summary)
+                .input("text", sql.NVarChar(sql.MAX), text)
+                .query(`
+                    INSERT INTO summaries (file_id, summary_text, extracted_text)
+                    VALUES (@fileId, @summary, @text)
+                `);
+
+            await setStatus(pool, id, "done");
+
+            res.json({ file_id: id, status: "done", summary });
+        } catch (innerErr) {
+            await setStatus(pool, id, "failed").catch(() => {});
+            throw innerErr;
+        }
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "summarization failed" });
+    }
+});
+
+// Get the saved summary of a file
+app.get("/files/:id/summary", auth, async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "invalid id" });
+        }
+
+        const pool = await getPool();
+        const result = await pool.request()
+            .input("id", sql.Int, id)
+            .input("userId", sql.Int, req.user.id)
+            .query(`
+                SELECT s.summary_text
+                FROM summaries s
+                JOIN files f ON f.id = s.file_id
+                WHERE f.id = @id AND f.user_id = @userId
+            `);
+
+        const row = result.recordset[0];
+        if (!row) {
+            return res.status(404).json({ error: "summary not found" });
+        }
+
+        res.json({ file_id: id, summary: row.summary_text });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "could not load summary" });
     }
 });
 
