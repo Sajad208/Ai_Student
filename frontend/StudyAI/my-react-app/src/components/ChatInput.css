@@ -1,0 +1,196 @@
+/* MAIN CONTAINER */
+
+.chat-input-container {
+  width: 100%;
+display: block;
+  padding: 20px 35px 15px;
+
+  background: #f8fafc;
+}
+
+/* INPUT BOX */
+
+.chat-input-box {
+  width: 100%;
+  max-width: 850px;
+
+  margin: auto;
+
+  background: #ffffff;
+
+  border: 1px solid #e2e8f0;
+
+  border-radius: 18px;
+
+  padding: 15px 18px 12px;
+
+  transition: all 0.2s ease;
+
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+/* FOCUS EFFECT */
+
+.chat-input-box:focus-within {
+  border-color: #8b83ff;
+
+  box-shadow:
+    0 0 0 3px rgba(99, 91, 255, 0.08),
+    0 4px 15px rgba(0, 0, 0, 0.04);
+}
+
+/* TEXTAREA */
+
+.chat-input-box textarea {
+  width: 100%;
+
+  min-height: 55px;
+  max-height: 160px;
+
+  resize: vertical;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+
+  font-size: 14px;
+
+  font-family: inherit;
+
+  color: #1e293b;
+
+  line-height: 1.6;
+
+  padding: 5px 0;
+}
+
+.chat-input-box textarea::placeholder {
+  color: #9ca3af;
+}
+
+/* ACTIONS */
+
+.chat-input-actions {
+  display: flex;
+
+  justify-content: space-between;
+  align-items: center;
+
+  margin-top: 10px;
+}
+
+/* LEFT ACTIONS */
+
+.input-left-actions {
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+}
+
+/* ACTION BUTTONS */
+
+.input-action-btn {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+
+  justify-content: center;
+  align-items: center;
+
+  border-radius: 10px;
+
+  background: #f1f3f9;
+
+  color: #64748b;
+
+  transition: 0.2s;
+}
+
+.input-action-btn:hover {
+  background: #eeedff;
+
+  color: #635bff;
+}
+
+/* HINT */
+
+.input-hint {
+  font-size: 11px;
+
+  color: #94a3b8;
+
+  margin-left: 5px;
+}
+
+/* SEND BUTTON */
+
+.send-button {
+  width: 42px;
+  height: 42px;
+
+  display: flex;
+
+  justify-content: center;
+  align-items: center;
+
+  background: #635bff;
+
+  color: white;
+
+  border-radius: 12px;
+
+  transition: all 0.2s ease;
+}
+
+.send-button:hover:not(:disabled) {
+  background: #5048e5;
+
+  transform: translateY(-2px);
+}
+
+.send-button:disabled {
+  background: #dcdaf7;
+
+  color: #ffffff;
+
+  cursor: not-allowed;
+}
+
+/* FOOTER */
+
+.chat-input-footer {
+  display: flex;
+
+  justify-content: center;
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: 12px;
+
+  color: #94a3b8;
+
+  font-size: 10px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 650px) {
+
+  .chat-input-container {
+    padding: 12px;
+  }
+
+  .chat-input-box {
+    padding: 12px;
+  }
+
+  .input-hint {
+    display: none;
+  }
+
+}
