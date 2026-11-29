@@ -4,6 +4,7 @@ require("dotenv").config({
 });
 
 const express = require("express");
+const cors = require("cors");
 const sql = require("mssql");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -15,6 +16,9 @@ const connect = require("./db.js");
 const { extractText, summarizeText, MAX_TOTAL_CHARS } = require("./summarizer.js");
 
 const app = express();
+
+// Allow the React frontend (Vite) to call this server
+app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
 connect();
 
@@ -315,7 +319,7 @@ app.delete("/files/:id", auth, async (req, res) => {
 // Summaries
 // ---------------------------------------------------------------
 
-// Summarize a file: download -> extract text -> Claude -> save summary
+// Summarize a file: download -> extract text -> model -> save summary
 // Optional JSON body: { "language": "en" }  (default: Arabic)
 app.post("/files/:id/summarize", auth, async (req, res) => {
     const id = Number(req.params.id);
@@ -323,7 +327,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         return res.status(400).json({ error: "invalid id" });
     }
 
-    const language = (req.body || {}).language === "en" ? "English" : "Arabic";
+    const language = (req.body || {}).language === "ar" ? "Arabic" : "English";
 
     try {
         const pool = await getPool();
@@ -333,7 +337,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
             .input("id", sql.Int, id)
             .input("userId", sql.Int, req.user.id)
             .query(`
-                SELECT id, storage_path, mime_type, status
+                SELECT id, storage_path, file_url, mime_type, status
                 FROM files
                 WHERE id = @id AND user_id = @userId
             `);
@@ -349,13 +353,12 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         await setStatus(pool, id, "processing");
 
         try {
-            // 1) Download the file from Supabase Storage
-            const { data, error: downloadError } = await supabase.storage
-                .from(BUCKET)
-                .download(file.storage_path);
-            if (downloadError) throw downloadError;
-
-            const buffer = Buffer.from(await data.arrayBuffer());
+            // 1) Download the file from its public URL (saved at upload time)
+            const fileResponse = await fetch(file.file_url);
+            if (!fileResponse.ok) {
+                throw new Error(`could not download file (${fileResponse.status})`);
+            }
+            const buffer = Buffer.from(await fileResponse.arrayBuffer());
 
             // 2) Extract the text
             const text = await extractText(buffer, file.mime_type);
@@ -371,7 +374,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
                 return res.status(413).json({ error: "document is too long to summarize" });
             }
 
-            // 3) Summarize with Claude
+            // 3) Summarize with the model
             const summary = await summarizeText(text, language);
 
             // 4) Save: keep one summary per file (replace the old one)
@@ -397,7 +400,10 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).json({ error: "summarization failed" });
+        res.status(500).json({
+            error: "summarization failed",
+            detail: err.message, // development only: remove before publishing
+        });
     }
 });
 
