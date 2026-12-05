@@ -2,9 +2,9 @@ import { useState } from "react";
 import { login, register } from "../api";
 
 const MESSAGES = {
-    "invalid credentials": "البريد أو كلمة المرور غير صحيحة",
-    "email already registered": "هذا البريد مسجل مسبقاً",
-    "invalid input": "تأكد من البيانات (كلمة المرور 6 أحرف على الأقل)",
+    "invalid credentials": "Invalid email or password",
+    "email already registered": "This email is already registered",
+    "invalid input": "Please check your input (password must be at least 6 characters)",
 };
 
 function Login({ onSuccess }) {
@@ -34,7 +34,7 @@ function Login({ onSuccess }) {
         } catch (err) {
 
             const serverError = err.response?.data?.error;
-            setError(MESSAGES[serverError] || serverError || "تعذر الاتصال بالسيرفر");
+            setError(MESSAGES[serverError] || serverError || "Failed to connect to the server");
 
         } finally {
             setLoading(false);
@@ -47,12 +47,12 @@ function Login({ onSuccess }) {
 
             <form className="auth-form" onSubmit={handleSubmit}>
 
-                <h2>{mode === "login" ? "تسجيل الدخول" : "إنشاء حساب"}</h2>
+                <h2>{mode === "login" ? "Login" : "Create Account"}</h2>
 
                 {mode === "register" && (
                     <input
                         type="text"
-                        placeholder="الاسم"
+                        placeholder="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         required
@@ -61,7 +61,7 @@ function Login({ onSuccess }) {
 
                 <input
                     type="email"
-                    placeholder="البريد الإلكتروني"
+                    placeholder="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -69,7 +69,7 @@ function Login({ onSuccess }) {
 
                 <input
                     type="password"
-                    placeholder="كلمة المرور"
+                    placeholder="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     minLength={6}
@@ -81,7 +81,7 @@ function Login({ onSuccess }) {
                 <button type="submit" disabled={loading}>
                     {loading
                         ? "..."
-                        : mode === "login" ? "دخول" : "تسجيل"}
+                        : mode === "login" ? "Login" : "Register"}
                 </button>
 
                 <button
@@ -93,8 +93,8 @@ function Login({ onSuccess }) {
                     }}
                 >
                     {mode === "login"
-                        ? "ما عندك حساب؟ سجّل"
-                        : "عندك حساب؟ سجّل دخول"}
+                        ? "create an account"
+                        : "already have an account?"}
                 </button>
 
             </form>
