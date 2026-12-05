@@ -1,11 +1,12 @@
+
 const sql = require("mssql");
 
 const config = {
-  server: "localhost",
-  database: "AI_Student",
-  user: "Sajad",
-  port: 1434,
-  password: "Hh190190",
+  server: "db85248.public.databaseasp.net",
+  database: "db85248",
+  user: "db85248",
+  port: 1433,
+  password:"Hh190190",
   options: {
     encrypt: true,
     trustServerCertificate: true,
@@ -13,11 +14,15 @@ const config = {
   },
 };
 
-module.exports = async function connectDB() {
-  try {
-    await sql.connect(config);
-    console.log("SQL Server connected");
-  } catch (err) {
-    console.log("Database connection error:", err);
-  }
-};
+const poolPromise = new sql.ConnectionPool(config)
+  .connect()
+  .then((pool) => {
+    console.log("SQL Server connected successfully");
+    return pool;
+  })
+  .catch((err) => {
+    console.error("Database connection error:", err);
+    throw err;
+  });
+
+module.exports = { sql, poolPromise };

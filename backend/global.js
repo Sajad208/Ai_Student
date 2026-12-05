@@ -1,7 +1,11 @@
+const path = require("path");
 require("dotenv").config({
-    path: require("path").join(__dirname, ".env"),
+    path: path.join(__dirname, ".env"),
     override: true,
 });
+
+
+
 
 const express = require("express");
 const cors = require("cors");
@@ -12,21 +16,15 @@ const multer = require("multer");
 const { randomUUID } = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 
-const connect = require("./db.js");
-const { extractText, summarizeText, MAX_TOTAL_CHARS } = require("./summarizer.js");
+const { poolPromise } = require("./db.js");
 
 const app = express();
 
-// Allow the React frontend (Vite) to call this server
 app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
-connect();
 
-// ---------------------------------------------------------------
-// Helpers / config
-// ---------------------------------------------------------------
+const getPool = () => poolPromise;
 
-const getPool = () => sql.connect(connect.config);
 
 // Supabase client (backend only: the secret key must NEVER reach the frontend)
 const supabase = createClient(
@@ -41,6 +39,7 @@ const ALLOWED_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "text/plain": ".txt",
 };
+const ALLOWED_EXTS = [".pdf", ".docx", ".txt"];
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
 // multer keeps the file in memory, then we send it to Supabase
@@ -48,7 +47,8 @@ const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_FILE_SIZE },
     fileFilter: (req, file, cb) => {
-        if (!ALLOWED_TYPES[file.mimetype]) {
+        const ext = path.extname(file.originalname).toLowerCase();
+        if (!ALLOWED_TYPES[file.mimetype] && !ALLOWED_EXTS.includes(ext)) {
             return cb(new Error("UNSUPPORTED_TYPE"));
         }
         cb(null, true);
@@ -202,15 +202,25 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     // multer reads names as latin1, so Arabic names need this fix
     const originalName = Buffer.from(file.originalname, "latin1").toString("utf8");
 
+    // Fallback extension & mimeType if browser sends empty/generic type
+    const ext = ALLOWED_TYPES[file.mimetype] || path.extname(originalName).toLowerCase() || ".pdf";
+    const mimeType = ALLOWED_TYPES[file.mimetype]
+        ? file.mimetype
+        : ext === ".docx"
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : ext === ".txt"
+                ? "text/plain"
+                : "application/pdf";
+
     // ASCII-safe unique path inside the bucket: <userId>/<uuid>.<ext>
-    const storagePath = `${userId}/${randomUUID()}${ALLOWED_TYPES[file.mimetype]}`;
+    const storagePath = `${userId}/${randomUUID()}${ext}`;
 
     try {
         // 1) Upload to Supabase Storage
         const { error: uploadError } = await supabase.storage
             .from(BUCKET)
             .upload(storagePath, file.buffer, {
-                contentType: file.mimetype,
+                contentType: mimeType,
                 upsert: false,
             });
 
@@ -228,7 +238,7 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
                 .input("originalName", sql.NVarChar, originalName)
                 .input("storagePath", sql.NVarChar, storagePath)
                 .input("fileUrl", sql.NVarChar, fileUrl)
-                .input("mimeType", sql.NVarChar, file.mimetype)
+                .input("mimeType", sql.NVarChar, mimeType)
                 .input("sizeBytes", sql.BigInt, file.size)
                 .query(`
                     INSERT INTO files
@@ -242,18 +252,19 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
                 id: result.recordset[0].id,
                 original_name: originalName,
                 file_url: fileUrl,
-                mime_type: file.mimetype,
+                mime_type: mimeType,
                 size_bytes: file.size,
                 status: "uploaded",
             });
         } catch (dbError) {
             // DB failed: remove the uploaded file so nothing is left orphaned
+            console.error("SQL Insert Error:", dbError);
             await supabase.storage.from(BUCKET).remove([storagePath]);
             throw dbError;
         }
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "upload failed" });
+        console.error("UPLOAD ROUTE ERROR:", err);
+        res.status(500).json({ error: "upload failed", detail: err.message });
     }
 });
 
@@ -402,7 +413,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         console.error(err);
         res.status(500).json({
             error: "summarization failed",
-            detail: err.message, // development only: remove before publishing
+            detail: err.message,
         });
     }
 });
