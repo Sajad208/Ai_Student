@@ -16,13 +16,16 @@ const multer = require("multer");
 const { randomUUID } = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 
-const { poolPromise } = require("./db.js");
-
+const connect = require("./db.js");
+const { extractText, summarizeText, askModel, MAX_TOTAL_CHARS } = require("./summarizer.js");
 const app = express();
 
 app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
 
+const poolPromise = typeof connect === "function"
+    ? connect()
+    : (connect && connect.poolPromise) || connect;
 const getPool = () => poolPromise;
 
 
@@ -331,7 +334,7 @@ app.delete("/files/:id", auth, async (req, res) => {
 // ---------------------------------------------------------------
 
 // Summarize a file: download -> extract text -> model -> save summary
-// Optional JSON body: { "language": "en" }  (default: Arabic)
+// Optional JSON body: { "language": "ar" }
 app.post("/files/:id/summarize", auth, async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
@@ -364,12 +367,15 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         await setStatus(pool, id, "processing");
 
         try {
-            // 1) Download the file from its public URL (saved at upload time)
-            const fileResponse = await fetch(file.file_url);
-            if (!fileResponse.ok) {
-                throw new Error(`could not download file (${fileResponse.status})`);
+            // 1) Download the file directly from Supabase Storage
+            const { data: blob, error: dlError } = await supabase.storage
+                .from(BUCKET)
+                .download(file.storage_path);
+
+            if (dlError || !blob) {
+                throw new Error(`could not download file: ${dlError?.message || "empty"}`);
             }
-            const buffer = Buffer.from(await fileResponse.arrayBuffer());
+            const buffer = Buffer.from(await blob.arrayBuffer());
 
             // 2) Extract the text
             const text = await extractText(buffer, file.mime_type);
@@ -410,7 +416,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
             throw innerErr;
         }
     } catch (err) {
-        console.error(err);
+        console.error("SUMMARIZE ERROR:", err);
         res.status(500).json({
             error: "summarization failed",
             detail: err.message,
@@ -446,6 +452,77 @@ app.get("/files/:id/summary", auth, async (req, res) => {
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "could not load summary" });
+    }
+});
+
+// ---------------------------------------------------------------
+// Chat with Ollama
+// ---------------------------------------------------------------
+
+app.post("/chat", auth, async (req, res) => {
+    try {
+        const { message, fileId } = req.body || {};
+        if (!message || !message.trim()) {
+            return res.status(400).json({ error: "message is required" });
+        }
+
+        const pool = await getPool();
+        let targetFile = null;
+
+        if (fileId) {
+            const found = await pool.request()
+                .input("id", sql.Int, Number(fileId))
+                .input("userId", sql.Int, req.user.id)
+                .query("SELECT id, original_name, storage_path, mime_type FROM files WHERE id = @id AND user_id = @userId");
+            targetFile = found.recordset[0];
+        } else {
+            const filesRes = await pool.request()
+                .input("userId", sql.Int, req.user.id)
+                .query("SELECT id, original_name, storage_path, mime_type FROM files WHERE user_id = @userId ORDER BY id DESC");
+
+            const lowerMsg = message.toLowerCase();
+            targetFile = filesRes.recordset.find((f) => {
+                const baseName = path.parse(f.original_name).name.toLowerCase();
+                return lowerMsg.includes(f.original_name.toLowerCase()) || lowerMsg.includes(baseName);
+            }) || filesRes.recordset[0];
+        }
+
+        console.log("TARGET FILE FOR CHAT:", targetFile ? targetFile.original_name : "NONE");
+
+        let context = "";
+        if (targetFile) {
+            const sumRes = await pool.request()
+                .input("fileId", sql.Int, targetFile.id)
+                .query("SELECT extracted_text FROM summaries WHERE file_id = @fileId");
+
+            if (sumRes.recordset[0]?.extracted_text) {
+                context = sumRes.recordset[0].extracted_text;
+                console.log("LOADED FROM SUMMARIES, CHARS:", context.length);
+            } else {
+                const { data: blob, error: dlError } = await supabase.storage
+                    .from(BUCKET)
+                    .download(targetFile.storage_path);
+
+                if (dlError) {
+                    console.error("SUPABASE DOWNLOAD ERROR:", dlError);
+                } else if (blob) {
+                    const buffer = Buffer.from(await blob.arrayBuffer());
+                    context = await extractText(buffer, targetFile.mime_type);
+                    console.log("EXTRACTED CHARS:", context.length, "FROM:", targetFile.original_name);
+                }
+            }
+        }
+
+        const system = `You are a helpful AI study assistant. Answer clearly and concisely in the same language the student uses (Arabic or English).`;
+        const prompt = context
+            ? `Based on the document "${targetFile.original_name}":\n\n<document>\n${context.slice(0, 6000)}\n</document>\n\nStudent question: ${message}`
+            : message;
+
+        const reply = await askModel(system, prompt, 500);
+        res.json({ reply });
+    } catch (err) {
+        console.error("CHAT ERROR:", err);
+        res.status(500).json({ error: "chat failed", detail: err.message });
     }
 });
 

@@ -217,4 +217,4 @@ async function summarizeText(text, language = "Arabic") {
     return mergeSummaries(system, partials);
 }
 
-module.exports = { extractText, summarizeText, MAX_TOTAL_CHARS };
+module.exports = { extractText, summarizeText, askModel, MAX_TOTAL_CHARS };

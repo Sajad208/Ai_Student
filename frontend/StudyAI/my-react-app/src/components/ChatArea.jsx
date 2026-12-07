@@ -8,13 +8,15 @@ function ChatArea() {
 
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-  function sendMessage() {
+  async function sendMessage() {
 
-    if (!message.trim()) return;
+    if (!message.trim() || loading) return;
 
+    const userText = message;
     const newMessage = {
-      text: message,
+      text: userText,
       sender: "user"
     };
 
@@ -24,6 +26,34 @@ function ChatArea() {
     ]);
 
     setMessage("");
+    setLoading(true);
+
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch("http://localhost:3000/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ message: userText }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+
+      setMessages((prevMessages) => [
+        ...prevMessages,
+        { text: data.reply, sender: "ai" }
+      ]);
+    } catch (err) {
+      setMessages((prevMessages) => [
+        ...prevMessages,
+        { text: `Error: ${err.message}`, sender: "ai" }
+      ]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -85,16 +115,20 @@ function ChatArea() {
 
         ) : (
 
-          messages.map((msg, index) => (
+          <>
+            {messages.map((msg, index) => (
+              <div
+                className={msg.sender === "user" ? "user-message" : "ai-message"}
+                key={index}
+              >
+                {msg.text}
+              </div>
+            ))}
 
-            <div
-              className="user-message"
-              key={index}
-            >
-              {msg.text}
-            </div>
-
-          ))
+            {loading && (
+              <div className="ai-message">Thinking...</div>
+            )}
+          </>
 
         )}
 
