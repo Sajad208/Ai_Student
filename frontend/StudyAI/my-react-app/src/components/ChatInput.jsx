@@ -71,15 +71,7 @@ function ChatInput({ message, setMessage, sendMessage }) {
 
       {/* FOOTER */}
 
-      <div className="chat-input-footer">
-
-        <Sparkles size={13} />
-
-        <span>
-          StudyMate AI can make mistakes. Verify important information.
-        </span>
-
-      </div>
+     
 
     </div>
 
