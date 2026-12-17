@@ -1,0 +1,147 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-light);
+  padding: 20px 16px;
+  min-height: 0;
+  height: 100%;
+}
+
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.sidebar-title h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.add-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(91, 80, 246, 0.22);
+  transition: all 0.2s ease;
+}
+
+.add-source:hover {
+  background: var(--primary-hover);
+  transform: translateY(-1px);
+}
+
+/* UPLOAD BUTTONS */
+.source-types {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px dashed #cbd5e1;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.source-option:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* DOCUMENTS LIST */
+.documents {
+  flex: 1;
+  overflow-y: auto;
+  margin-top: 16px;
+  padding-right: 4px;
+}
+
+.documents h4 {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.document-item {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  margin-bottom: 8px;
+  transition: all 0.2s ease;
+}
+
+.document-item:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-light);
+}
+
+/* تمييز البطاقة عندما يكون الـ Checkbox محدداً */
+.document-item:has(input[type="checkbox"]:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+}
+
+.document-item svg {
+  color: var(--primary);
+}
+
+.document-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.document-info span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.document-info small {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* SIDEBAR FOOTER */
+.sidebar-footer {
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+}
+
+.sidebar-footer p {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 7px 12px;
+  border-radius: 8px;
+}
