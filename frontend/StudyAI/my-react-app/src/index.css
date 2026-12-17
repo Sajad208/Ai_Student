@@ -61,19 +61,29 @@ button {
 }
 
 /* تنسيق خاص بالهاتف والتابلت الصغير */
-@media (max-width: 1024px) {
+@media (max-width: 768px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
   .workspace {
     display: flex !important;
     flex-direction: column;
-    height: calc(100dvh - 64px - 60px); /* الطول الكلي ناقص الهيدر والشريط السفلي */
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
+    padding-bottom: 60px; /* مساحة الشريط السفلي الثابت */
   }
 
   /* إخفاء الأقسام الثلاثة افتراضياً على الهاتف */
   .workspace > * {
     display: none !important;
     width: 100% !important;
-    height: 100% !important;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
   }
 
@@ -85,42 +95,18 @@ button {
     flex-direction: column;
   }
 
-  /* الشريط السفلي الثابت */
-  .mobile-bottom-nav {
-    display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 60px;
-    background: #ffffff;
-    border-top: 1px solid #e5e7eb;
-    justify-content: space-around;
-    align-items: center;
-    z-index: 50;
-  }
-
-  .mobile-bottom-nav button {
+  /* ضمان بقاء مربع الكتابة ظاهراً في أسفل الشات */
+  .chat-area {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    background: none;
-    border: none;
-    color: #6b7280;
-    font-size: 12px;
-    cursor: pointer;
-    padding: 6px 16px;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  .mobile-bottom-nav button.active {
-    color: #6366f1;
-    font-weight: 600;
-  }
-
-  /* منع قصّ أسماء الملفات الطويلة */
-  .source-item-title {
-    white-space: normal;
-    word-break: break-word;
+  .chat-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
 }
