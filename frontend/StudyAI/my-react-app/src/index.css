@@ -75,19 +75,18 @@ button {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding-bottom: 60px; /* مساحة الشريط السفلي الثابت */
+    padding-bottom: 60px; /* مساحة الشريط السفلي فقط */
   }
 
-  /* إخفاء الأقسام الثلاثة افتراضياً على الهاتف */
+  /* إخفاء الأقسام الثلاثة افتراضياً */
   .workspace > * {
     display: none !important;
     width: 100% !important;
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
   }
 
-  /* إظهار القسم النشط فقط: 1=Sidebar, 2=ChatArea, 3=Studio */
+  /* إظهار القسم النشط فقط */
   .workspace.tab-sources > :nth-child(1),
   .workspace.tab-chat > :nth-child(2),
   .workspace.tab-studio > :nth-child(3) {
@@ -95,18 +94,46 @@ button {
     flex-direction: column;
   }
 
-  /* ضمان بقاء مربع الكتابة ظاهراً في أسفل الشات */
+  /* تثبيت مربع الكتابة في نهاية الشات بدون أن يكون عائماً */
   .chat-area {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
     overflow: hidden;
+    background: var(--bg-app);
   }
 
+  /* الجزء العلوي (الترحيب والرسائل) هو فقط الذي يتمرر */
   .chat-content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    padding: 16px !important;
+  }
+
+  /* إلغاء أي تموضع عائم (fixed/absolute) لمربع الإدخال */
+  .chat-area > *:last-child {
+    position: static !important;
+    flex-shrink: 0;
+    width: 100% !important;
+    margin: 0 !important;
+    border-top: 1px solid var(--border-light);
+    background: var(--bg-surface);
+  }
+
+  /* الشريط السفلي الثابت */
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    justify-content: space-around;
+    align-items: center;
+    z-index: 50;
   }
 }
