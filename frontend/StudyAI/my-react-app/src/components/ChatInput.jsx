@@ -1,21 +1,17 @@
-import {
-  Send,
-  Paperclip,
-  Plus,
-  Sparkles
-} from "lucide-react";
-
+import { Send, Plus } from "lucide-react";
 import "./ChatInput.css";
 
 function ChatInput({ message, setMessage, sendMessage }) {
-
   return (
-
     <div className="chat-input-container">
-
       <div className="chat-input-box">
-
-        {/* INPUT AREA */}
+        <button
+          type="button"
+          className="input-action-btn"
+          title="Add source"
+        >
+          <Plus size={20} />
+        </button>
 
         <textarea
           value={message}
@@ -26,55 +22,21 @@ function ChatInput({ message, setMessage, sendMessage }) {
               sendMessage();
             }
           }}
-          placeholder="Ask anything about your study materials..."
-          rows={2}
+          placeholder="Ask StudyMate..."
+          rows={1}
         />
 
-        {/* INPUT ACTIONS */}
-
-        <div className="chat-input-actions">
-
-          <div className="input-left-actions">
-
-            <button
-              className="input-action-btn"
-              title="Add source"
-            >
-              <Plus size={20} />
-            </button>
-
-            <button
-              className="input-action-btn"
-              title="Attach file"
-            >
-              <Paperclip size={19} />
-            </button>
-
-            <span className="input-hint">
-              Add sources or ask a question
-            </span>
-
-          </div>
-
-          <button
-            className="send-button"
-            onClick={sendMessage}
-            disabled={!message.trim()}
-            title="Send message"
-          >
-            <Send size={19} />
-          </button>
-
-        </div>
-
+        <button
+          type="button"
+          className="send-button"
+          onClick={sendMessage}
+          disabled={!message.trim()}
+          title="Send message"
+        >
+          <Send size={18} />
+        </button>
       </div>
-
-      {/* FOOTER */}
-
-     
-
     </div>
-
   );
 }
 
