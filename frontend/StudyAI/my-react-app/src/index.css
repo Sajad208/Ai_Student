@@ -67,6 +67,12 @@ button {
     flex-direction: column;
     height: 100dvh;
     overflow: hidden;
+    .app:focus-within .mobile-bottom-nav {
+    display: none !important;
+  }
+  .app:focus-within .chat-input-container {
+    padding-bottom: 8px;
+  }
   }
 
   .workspace {
