@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { FileText, MessageSquare, Sparkles } from "lucide-react";
 
 import Header from "./components/header";
 import Sidebar from "./components/Sidebar";
@@ -31,6 +32,7 @@ function App() {
     const [documents, setDocuments] = useState([]);
     const [selectedDocIds, setSelectedDocIds] = useState([]);
     const [studioTrigger, setStudioTrigger] = useState(null);
+    const [mobileTab, setMobileTab] = useState("chat"); // 'sources' | 'chat' | 'studio'
 
     // Load the user's saved files after login (and on page refresh)
     useEffect(() => {
@@ -187,6 +189,7 @@ function App() {
             text: promptText,
             timestamp: Date.now(),
         });
+        setMobileTab("chat"); // ينقل الهاتف تلقائياً إلى المحادثة لعرض النتيجة
     }
 
     // غير مسجل دخول: اعرض صفحة الدخول
@@ -200,7 +203,7 @@ function App() {
 
             <Header onLogout={handleLogout} />
 
-            <main className="workspace">
+            <main className={`workspace tab-${mobileTab}`}>
 
                 <Sidebar
                     documents={documents}
@@ -220,6 +223,34 @@ function App() {
                 />
 
             </main>
+
+            {/* شريط التنقّل السفلي - يظهر على الهاتف فقط */}
+            <nav className="mobile-bottom-nav">
+                <button
+                    type="button"
+                    className={mobileTab === "sources" ? "active" : ""}
+                    onClick={() => setMobileTab("sources")}
+                >
+                    <FileText size={20} />
+                    <span>Sources</span>
+                </button>
+                <button
+                    type="button"
+                    className={mobileTab === "chat" ? "active" : ""}
+                    onClick={() => setMobileTab("chat")}
+                >
+                    <MessageSquare size={20} />
+                    <span>Chat</span>
+                </button>
+                <button
+                    type="button"
+                    className={mobileTab === "studio" ? "active" : ""}
+                    onClick={() => setMobileTab("studio")}
+                >
+                    <Sparkles size={20} />
+                    <span>Studio</span>
+                </button>
+            </nav>
 
         </div>
     );

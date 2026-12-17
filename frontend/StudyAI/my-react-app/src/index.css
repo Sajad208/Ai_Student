@@ -54,3 +54,73 @@ button {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* إخفاء شريط الهاتف على الكمبيوتر */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* تنسيق خاص بالهاتف والتابلت الصغير */
+@media (max-width: 1024px) {
+  .workspace {
+    display: flex !important;
+    flex-direction: column;
+    height: calc(100dvh - 64px - 60px); /* الطول الكلي ناقص الهيدر والشريط السفلي */
+    overflow: hidden;
+  }
+
+  /* إخفاء الأقسام الثلاثة افتراضياً على الهاتف */
+  .workspace > * {
+    display: none !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow-y: auto;
+  }
+
+  /* إظهار القسم النشط فقط: 1=Sidebar, 2=ChatArea, 3=Studio */
+  .workspace.tab-sources > :nth-child(1),
+  .workspace.tab-chat > :nth-child(2),
+  .workspace.tab-studio > :nth-child(3) {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  /* الشريط السفلي الثابت */
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    justify-content: space-around;
+    align-items: center;
+    z-index: 50;
+  }
+
+  .mobile-bottom-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: #6b7280;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 6px 16px;
+  }
+
+  .mobile-bottom-nav button.active {
+    color: #6366f1;
+    font-weight: 600;
+  }
+
+  /* منع قصّ أسماء الملفات الطويلة */
+  .source-item-title {
+    white-space: normal;
+    word-break: break-word;
+  }
+}
