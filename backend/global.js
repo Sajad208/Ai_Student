@@ -17,7 +17,14 @@ const connect = require("./db.js");
 const { extractText, summarizeText, askModel, MAX_TOTAL_CHARS } = require("./summarizer.js");
 const app = express();
 
-app.use(cors({ origin: "http://localhost:5173" }));
+// السماح لرابط Vercel ورابط التطوير المحلي بالاتصال
+app.use(cors({
+    origin: [
+        "https://studymateai-theta.vercel.app",
+        "http://localhost:5173",
+    ],
+    credentials: true,
+}));
 app.use(express.json());
 
 const poolPromise = typeof connect === "function"
@@ -25,13 +32,11 @@ const poolPromise = typeof connect === "function"
     : (connect && connect.poolPromise) || connect;
 const getPool = () => poolPromise;
 
-
 const supabase = createClient(
     process.env.SUPABASE_URL,
     process.env.SUPABASE_SERVICE_KEY
 );
 const BUCKET = process.env.SUPABASE_BUCKET || "student-files";
-
 
 const ALLOWED_TYPES = {
     "application/pdf": ".pdf",
@@ -185,7 +190,6 @@ app.post("/login", async (req, res) => {
     }
 });
 
-
 app.post("/upload", auth, upload.single("file"), async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: "file is required (field name: file)" });
@@ -194,10 +198,8 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     const file = req.file;
     const userId = req.user.id;
 
-
     const originalName = Buffer.from(file.originalname, "latin1").toString("utf8");
 
-   
     const ext = ALLOWED_TYPES[file.mimetype] || path.extname(originalName).toLowerCase() || ".pdf";
     const mimeType = ALLOWED_TYPES[file.mimetype]
         ? file.mimetype
@@ -207,7 +209,6 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
                 ? "text/plain"
                 : "application/pdf";
 
-   
     const storagePath = `${userId}/${randomUUID()}${ext}`;
 
     try {
@@ -520,12 +521,12 @@ app.post("/chat", auth, async (req, res) => {
 - When the student asks for a summary or detailed explanation ("explain", "summarize", "details", "اشرح", "لخص"), provide a thorough, deep, and comprehensive breakdown covering every section, concept, definition, and mechanism in detail.
 - When the student asks a specific question or wants a quiz, answer directly in depth, quiz them one question at a time if requested, and end with a helpful follow-up question to continue the discussion.
 - Always format your responses cleanly using Markdown:
-  * Use ### for headings and **bold** for key terms.
-  * Put each bullet point (-) or numbered item (1.) on a separate line.
-  * For multiple-choice questions, put each option (A, B, C, D) on a separate bulleted line.
+  - Use ### for headings and **bold** for key terms.
+  - Put each bullet point (-) or numbered item (1.) on a separate line.
+  - For multiple-choice questions, put each option (A, B, C, D) on a separate bulleted line.
 - Always respond in the same language the student uses (Arabic or English).`;
 
-      const fileNames = selectedFiles.map((f) => f.original_name).join(", ");
+        const fileNames = selectedFiles.map((f) => f.original_name).join(", ");
 
         const prompt = combinedContext
             ? `Selected Reference Documents (${selectedFiles.length} file(s): ${fileNames}):\n<documents>\n${combinedContext}\n</documents>\n\n` +
@@ -580,6 +581,8 @@ app.get("/me", auth, async (req, res) => {
     }
 });
 
-app.listen(3000, () => {
-    console.log("port 3000");
+// استخدام PORT ديناميكي متوافق مع Railway
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
 });
