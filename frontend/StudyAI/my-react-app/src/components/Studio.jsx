@@ -3,7 +3,7 @@ import {
   Brain
 } from "lucide-react";
 
-import "./studio.css";
+import "./Studio.css";
 
 function Studio({ onSelectTool, hasSelectedFiles = false }) {
 
