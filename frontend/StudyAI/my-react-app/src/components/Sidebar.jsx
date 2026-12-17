@@ -8,7 +8,7 @@ import {
   BookOpen
 } from "lucide-react";
 
-import "./sidebar.css";
+
 
 function Sidebar({
   documents,
