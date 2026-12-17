@@ -69,22 +69,13 @@ button {
     overflow: hidden;
   }
 
-  /* إخفاء الشريط السفلي تلقائياً عند فتح الكيبورد (خارج قوس .app) */
-  .app:focus-within .mobile-bottom-nav {
-    display: none !important;
-  }
-
-  .app:focus-within .chat-input-container {
-    padding-bottom: 8px;
-  }
-
   .workspace {
     display: flex !important;
     flex-direction: column;
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding-bottom: 0;
+    padding-bottom: 0; /* إلغاء المسافة البيضاء فوق الكيبورد */
   }
 
   /* إخفاء الأقسام الثلاثة افتراضياً */
