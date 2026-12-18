@@ -74,69 +74,38 @@ function splitIntoChunks(text, maxChars = CHUNK_SIZE) {
 // 3) Talk to Ollama (local model, e.g. Qwen)
 // ---------------------------------------------------------------
 
-async function askModel(system, content, maxTokens) {
-    const baseUrl = process.env.OLLAMA_URL || "http://localhost:11434";
-    const model = process.env.OLLAMA_MODEL;
+async function askModel(prompt, systemPrompt = "You are a helpful AI study assistant.") {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const model = process.env.OPENROUTER_MODEL || "meta-llama/llama-3.2-3b-instruct:free";
 
-    if (!model) {
-        throw new Error("OLLAMA_MODEL is not set in .env (run `ollama list` to see the name)");
-    }
+  if (!apiKey) {
+    throw new Error("OPENROUTER_API_KEY is missing in environment variables");
+  }
 
-    let response;
-    try {
-        response = await fetch(`${baseUrl}/api/chat`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                model,
-                stream: true, // streaming avoids fetch timeouts on slow machines
-                messages: [
-                    { role: "system", content: system },
-                    { role: "user", content },
-                ],
-               options: {
-    num_predict: maxTokens,
-    num_ctx: 8192,
-}
-            }),
-        });
-    } catch (err) {
-        throw new Error(`Cannot reach Ollama at ${baseUrl}. Is it running? (${err.message})`);
-    }
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://studymateai-theta.vercel.app",
+      "X-Title": "StudyMate AI",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: prompt },
+      ],
+    }),
+  });
 
-    if (!response.ok) {
-        throw new Error(`Ollama error ${response.status}: ${await response.text()}`);
-    }
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`OpenRouter error (${response.status}): ${errText}`);
+  }
 
-    // Read the streamed answer (one JSON object per line)
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let output = "";
-
-    const handleLine = (line) => {
-        if (!line.trim()) return;
-        const json = JSON.parse(line);
-        if (json.error) throw new Error(`Ollama: ${json.error}`);
-        if (json.message && json.message.content) output += json.message.content;
-    };
-
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-
-        let newline;
-        while ((newline = buffer.indexOf("\n")) >= 0) {
-            handleLine(buffer.slice(0, newline));
-            buffer = buffer.slice(newline + 1);
-        }
-    }
-    handleLine(buffer);
-
-    // Some Qwen versions print their reasoning inside <think>...</think>: remove it
-    return output.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content?.trim() || "";
 }
 
 function systemPrompt(language) {
