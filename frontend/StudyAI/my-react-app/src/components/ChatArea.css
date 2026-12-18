@@ -5,6 +5,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
+  overflow: hidden;
 }
 
 /* CHAT HEADER */
@@ -17,6 +18,7 @@
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
 }
 
 .chat-header h3 {
@@ -45,6 +47,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 28px 36px;
 }
 
@@ -123,6 +126,7 @@
   box-shadow: 0 4px 12px rgba(91, 80, 246, 0.2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 /* AI MESSAGE (Markdown Formatting) */
@@ -132,12 +136,25 @@
   padding: 20px 24px;
   border-radius: 16px 16px 16px 4px;
   max-width: 86%;
+  min-width: 0;
   margin: 14px 0;
   line-height: 1.8;
   font-size: 14.5px;
   color: var(--text-main);
   box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+/* ضبط اتجاه العربي والإنجليزي تلقائياً */
+.ai-message p,
+.ai-message li,
+.ai-message h1,
+.ai-message h2,
+.ai-message h3,
+.ai-message h4 {
+  unicode-bidi: plaintext;
+  text-align: start;
 }
 
 .ai-message p {
@@ -179,10 +196,67 @@
   color: #111827;
 }
 
+/* الكود القصير داخل السطر */
 .ai-message code {
   background: #f1f5f9;
   color: #4f46e5;
   padding: 2px 6px;
   border-radius: 6px;
   font-size: 13px;
+  direction: ltr;
+  unicode-bidi: embed;
+}
+
+/* بلوكات الكود الطويلة (مثل SQL) - تتمرر أفقياً لوحدها */
+.ai-message pre {
+  max-width: 100%;
+  overflow-x: auto;
+  background: #f1f5f9;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  direction: ltr;
+  text-align: left;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ai-message pre code {
+  background: none;
+  color: #1e293b;
+  padding: 0;
+  font-size: 12.5px;
+  white-space: pre;
+}
+
+/* الجداول إذا ظهرت في الرد */
+.ai-message table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+/* تنسيق الهاتف */
+@media (max-width: 768px) {
+  .chat-content {
+    padding: 12px 12px;
+  }
+
+  .chat-header {
+    padding: 0 14px;
+    height: 58px;
+  }
+
+  .ai-message {
+    max-width: 100%;
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+
+  .user-message {
+    max-width: 90%;
+    padding: 12px 14px;
+  }
 }
