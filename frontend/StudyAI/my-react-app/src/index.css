@@ -164,3 +164,46 @@ button {
     word-break: break-word;
   }
 }
+/* منع الرسائل من التمدد خارج الشاشة على الهاتف */
+.message,
+.message-content,
+.ai-message {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+
+/* ضبط اتجاه النص تلقائياً (عربي RTL / إنجليزي LTR) */
+.message-content p,
+.message-content li,
+.message-content h1,
+.message-content h2,
+.message-content h3 {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+/* جعل بلوكات الكود (مثل SQL) تتمرر أفقياً لوحدها بدون ما تخرب عرض الشاشة */
+.message-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  direction: ltr;
+  text-align: left;
+  -webkit-overflow-scrolling: touch;
+}
+
+.message-content pre code {
+  white-space: pre;
+  font-size: 13px;
+}
+
+/* الكود القصير داخل السطر */
+.message-content code {
+  direction: ltr;
+  unicode-bidi: embed;
+}
