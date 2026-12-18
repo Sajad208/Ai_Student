@@ -294,7 +294,6 @@ app.delete("/files/:id", auth, async (req, res) => {
 
         const pool = await getPool();
 
-        // The user can only delete their own files
         const found = await pool.request()
             .input("id", sql.Int, id)
             .input("userId", sql.Int, req.user.id)
@@ -310,7 +309,6 @@ app.delete("/files/:id", auth, async (req, res) => {
             .remove([row.storage_path]);
         if (removeError) throw removeError;
 
-        // summaries are deleted automatically (ON DELETE CASCADE)
         await pool.request()
             .input("id", sql.Int, id)
             .query("DELETE FROM files WHERE id = @id");
@@ -333,7 +331,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
     try {
         const pool = await getPool();
 
-        // The user can only summarize their own files
         const found = await pool.request()
             .input("id", sql.Int, id)
             .input("userId", sql.Int, req.user.id)
@@ -354,7 +351,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         await setStatus(pool, id, "processing");
 
         try {
-            // 1) Download the file directly from Supabase Storage
             const { data: blob, error: dlError } = await supabase.storage
                 .from(BUCKET)
                 .download(file.storage_path);
@@ -364,7 +360,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
             }
             const buffer = Buffer.from(await blob.arrayBuffer());
 
-            // 2) Extract the text
             const text = await extractText(buffer, file.mime_type);
             console.log(`Extracted ${text.length} chars from file ID ${id} (${file.mime_type})`);
 
@@ -381,10 +376,9 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
                 return res.status(413).json({ error: "document is too long to summarize" });
             }
 
-            // 3) Summarize with the model
+            
             const summary = await summarizeText(text, language);
 
-            // 4) Save: keep one summary per file (replace the old one)
             await pool.request()
                 .input("fileId", sql.Int, id)
                 .query("DELETE FROM summaries WHERE file_id = @fileId");
@@ -414,7 +408,7 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
     }
 });
 
-// Get the saved summary of a file
+
 app.get("/files/:id/summary", auth, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -445,9 +439,6 @@ app.get("/files/:id/summary", auth, async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Chat with Ollama (Selected Files + Interactive Study Tutor)
-// ---------------------------------------------------------------
 
 app.post("/chat", auth, async (req, res) => {
     try {
@@ -545,9 +536,6 @@ app.post("/chat", auth, async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Error handler (must stay after all routes): multer errors etc.
-// ---------------------------------------------------------------
 
 app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
@@ -584,7 +572,7 @@ app.get("/me", auth, async (req, res) => {
     }
 });
 
-// استخدام PORT ديناميكي متوافق مع Railway
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);

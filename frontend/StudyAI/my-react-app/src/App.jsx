@@ -15,6 +15,7 @@ import {
     summarizeFile,
     getFiles,
     getSummary,
+    deleteFile,
 } from "./api";
 
 import "./App.css";
@@ -32,9 +33,8 @@ function App() {
     const [documents, setDocuments] = useState([]);
     const [selectedDocIds, setSelectedDocIds] = useState([]);
     const [studioTrigger, setStudioTrigger] = useState(null);
-    const [mobileTab, setMobileTab] = useState("chat"); // 'sources' | 'chat' | 'studio'
+    const [mobileTab, setMobileTab] = useState("chat"); 
 
-    // Load the user's saved files after login (and on page refresh)
     useEffect(() => {
         if (loggedIn) {
             loadDocuments();
@@ -48,7 +48,6 @@ function App() {
         setLoggedIn(false);
     }
 
-    // Returns true if the error was an expired/invalid token
     function handleAuthError(error) {
         if (error.response?.status === 401) {
             handleLogout();
@@ -79,7 +78,7 @@ function App() {
 
             const files = await getFiles();
 
-            // The server returns newest first; show oldest first
+           
             const docs = await Promise.all(
                 [...files].reverse().map(async (f) => {
 
@@ -106,7 +105,7 @@ function App() {
 
             setDocuments(docs);
 
-            // تحديد أحدث ملف جاهز تلقائياً عند تحميل الصفحة
+            
             const readyDocs = docs.filter(d => d.status === "ready");
             if (readyDocs.length > 0) {
                 setSelectedDocIds([readyDocs[readyDocs.length - 1].id]);
@@ -123,7 +122,7 @@ function App() {
 
         const documentId = Date.now();
 
-        // إضافة الملف إلى القائمة
+        
         setDocuments(prev => [
             ...prev,
             {
@@ -138,14 +137,14 @@ function App() {
 
         try {
 
-            // 1) رفع الملف إلى السيرفر (Supabase + SQL Server)
+           
             const uploaded = await uploadFile(file);
             updateDocument(documentId, { serverId: uploaded.id });
 
-            // 2) تلخيص الملف عن طريق السيرفر (قد ياخذ وقت)
+            
             const { summary } = await summarizeFile(uploaded.id);
 
-            // 3) استخراج النص محلياً (لاستخدامه بالمحادثة) - لا يوقف التلخيص إذا فشل
+           
             let text = "";
 
             if (file.type === "application/pdf") {
@@ -162,7 +161,7 @@ function App() {
                 status: "ready"
             });
 
-            // تحديد الملف الجديد تلقائياً للنقاش فور جهوزه
+          
             setSelectedDocIds(prev => [...prev, documentId]);
 
         } catch (error) {
@@ -178,21 +177,41 @@ function App() {
         }
     }
 
-    // استخراج أرقام الملفات الحقيقية في قاعدة البيانات (serverId) للملفات المحددة بالـ Checkbox
+    async function deleteDocument(docId) {
+        const doc = documents.find((d) => d.id === docId);
+        if (!doc) return;
+
+        try {
+          
+            if (doc.serverId) {
+                await deleteFile(doc.serverId);
+            }
+
+          
+            setDocuments((prev) => prev.filter((d) => d.id !== docId));
+            setSelectedDocIds((prev) => prev.filter((id) => id !== docId));
+        } catch (error) {
+            if (handleAuthError(error)) return;
+            console.error("Delete file error:", error);
+            alert("تعذر حذف الملف، حاول مرة أخرى.");
+        }
+    }
+
+   
     const selectedServerIds = documents
         .filter(doc => selectedDocIds.includes(doc.id) && doc.serverId)
         .map(doc => doc.serverId);
 
-    // تشغيل أداة من Studio وإرسال أمرها فوراً إلى المحادثة
+    
     function handleSelectStudioTool(promptText) {
         setStudioTrigger({
             text: promptText,
             timestamp: Date.now(),
         });
-        setMobileTab("chat"); // ينقل الهاتف تلقائياً إلى المحادثة لعرض النتيجة
+        setMobileTab("chat"); 
     }
 
-    // غير مسجل دخول: اعرض صفحة الدخول
+   
     if (!loggedIn) {
         return <Login onSuccess={() => setLoggedIn(true)} />;
     }
@@ -208,6 +227,7 @@ function App() {
                 <Sidebar
                     documents={documents}
                     addDocument={addDocument}
+                    deleteDocument={deleteDocument}
                     selectedDocIds={selectedDocIds}
                     toggleDocumentSelection={toggleDocumentSelection}
                 />
@@ -224,7 +244,7 @@ function App() {
 
             </main>
 
-            {/* شريط التنقّل السفلي - يظهر على الهاتف فقط */}
+            
             <nav className="mobile-bottom-nav">
                 <button
                     type="button"

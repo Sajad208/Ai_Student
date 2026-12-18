@@ -3,16 +3,14 @@ import "./Sidebar.css";
 
 import {
   Plus,
-  FileText,
-  FolderOpen,
-  BookOpen
+  BookOpen,
+  Trash2
 } from "lucide-react";
-
-
 
 function Sidebar({
   documents,
   addDocument,
+  deleteDocument,
   selectedDocIds = [],
   toggleDocumentSelection,
 }) {
@@ -20,7 +18,6 @@ function Sidebar({
   const fileInputRef = useRef(null);
 
   function handleUpload(event) {
-
     const file = event.target.files[0];
 
     if (!file) return;
@@ -46,12 +43,21 @@ function Sidebar({
     fileInputRef.current.click();
   }
 
+  function handleDelete(event, document) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const confirmed = window.confirm(`Are you sure you want to delete "${document.name}"?`);
+    if (!confirmed) return;
+
+    if (deleteDocument) {
+      deleteDocument(document.id);
+    }
+  }
+
   return (
-
     <aside className="sidebar">
-
       <div className="sidebar-title">
-
         <h3>Sources</h3>
 
         <button
@@ -61,11 +67,9 @@ function Sidebar({
           <Plus size={17} />
           Add Source
         </button>
-
       </div>
 
       {/* Hidden File Input */}
-
       <input
         type="file"
         accept=".pdf,application/pdf"
@@ -74,10 +78,7 @@ function Sidebar({
         style={{ display: "none" }}
       />
 
-     
-
       <div className="documents">
-
         <h4>My Documents</h4>
 
         {documents.map((document) => {
@@ -111,7 +112,7 @@ function Sidebar({
 
               <BookOpen size={18} style={{ flexShrink: 0 }} />
 
-              <div className="document-info">
+              <div className="document-info" style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block" }}>{document.name}</span>
 
                 <small
@@ -131,22 +132,26 @@ function Sidebar({
                   {document.status === "error" && "Extraction Failed"}
                 </small>
               </div>
+
+              <button
+                type="button"
+                className="delete-source-btn"
+                title="Delete source"
+                onClick={(e) => handleDelete(e, document)}
+              >
+                <Trash2 size={16} />
+              </button>
             </label>
           );
         })}
-
       </div>
 
       <div className="sidebar-footer">
-
         <p>
           {selectedDocIds.length} of {documents.length} Sources Selected
         </p>
-
       </div>
-
     </aside>
-
   );
 }
 

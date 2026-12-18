@@ -145,3 +145,21 @@
   padding: 7px 12px;
   border-radius: 8px;
 }
+.delete-source-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.delete-source-btn:hover {
+  color: #ef4444;
+  background: #fee2e2;
+}

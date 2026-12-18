@@ -87,7 +87,6 @@ button {
     overflow-y: auto;
   }
 
-  /* إظهار القسم النشط فقط: 1=Sidebar, 2=ChatArea, 3=Studio */
   .workspace.tab-sources > :nth-child(1),
   .workspace.tab-chat > :nth-child(2),
   .workspace.tab-studio > :nth-child(3) {
@@ -95,7 +94,6 @@ button {
     flex-direction: column;
   }
 
-  /* تثبيت مربع الكتابة في نهاية الشات بدون أن يكون عائماً */
   .chat-area {
     display: flex;
     flex-direction: column;
@@ -105,7 +103,7 @@ button {
     background: var(--bg-app);
   }
 
-  /* الجزء العلوي (الترحيب والرسائل) هو فقط الذي يتمرر */
+
   .chat-content {
     flex: 1;
     min-height: 0;
@@ -113,7 +111,7 @@ button {
     padding: 12px 16px !important;
   }
 
-  /* إلغاء أي تموضع عائم (fixed/absolute) لمربع الإدخال */
+ 
   .chat-area > *:last-child {
     position: static !important;
     flex-shrink: 0;
@@ -123,7 +121,7 @@ button {
     background: var(--bg-surface);
   }
 
-  /* الشريط السفلي كعنصر طبيعي بالأسفل بدل fixed */
+
   .mobile-bottom-nav {
     display: flex;
     position: relative;
@@ -158,13 +156,12 @@ button {
     font-weight: 600;
   }
 
-  /* منع قصّ أسماء الملفات الطويلة */
   .source-item-title {
     white-space: normal;
     word-break: break-word;
   }
 }
-/* منع الرسائل من التمدد خارج الشاشة على الهاتف */
+
 .message,
 .message-content,
 .ai-message {
@@ -175,7 +172,7 @@ button {
   box-sizing: border-box;
 }
 
-/* ضبط اتجاه النص تلقائياً (عربي RTL / إنجليزي LTR) */
+
 .message-content p,
 .message-content li,
 .message-content h1,
@@ -185,7 +182,7 @@ button {
   text-align: start;
 }
 
-/* جعل بلوكات الكود (مثل SQL) تتمرر أفقياً لوحدها بدون ما تخرب عرض الشاشة */
+
 .message-content pre {
   max-width: 100%;
   overflow-x: auto;
@@ -202,7 +199,6 @@ button {
   font-size: 13px;
 }
 
-/* الكود القصير داخل السطر */
 .message-content code {
   direction: ltr;
   unicode-bidi: embed;
