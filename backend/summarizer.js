@@ -71,41 +71,47 @@ function splitIntoChunks(text, maxChars = CHUNK_SIZE) {
 }
 
 // ---------------------------------------------------------------
-// 3) Talk to Ollama (local model, e.g. Qwen)
+// 3) Talk to OpenRouter API (for deployed version)
 // ---------------------------------------------------------------
 
-async function askModel(prompt, systemPrompt = "You are a helpful AI study assistant.") {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  const model = process.env.OPENROUTER_MODEL || "meta-llama/llama-3.2-3b-instruct:free";
+async function askModel(
+    systemPrompt = "You are a helpful AI study assistant.",
+    prompt = "",
+    maxTokens = 2000
+) {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    const model =
+        process.env.OPENROUTER_MODEL || "meta-llama/llama-3.2-3b-instruct:free";
 
-  if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is missing in environment variables");
-  }
+    if (!apiKey) {
+        throw new Error("OPENROUTER_API_KEY is missing in environment variables");
+    }
 
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://studymateai-theta.vercel.app",
-      "X-Title": "StudyMate AI",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://studymateai-theta.vercel.app",
+            "X-Title": "StudyMate AI",
+        },
+        body: JSON.stringify({
+            model,
+            max_tokens: maxTokens,
+            messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: prompt },
+            ],
+        }),
+    });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`OpenRouter error (${response.status}): ${errText}`);
-  }
+    if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`OpenRouter error (${response.status}): ${errText}`);
+    }
 
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content?.trim() || "";
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content?.trim() || "";
 }
 
 function systemPrompt(language) {
@@ -169,7 +175,7 @@ async function summarizeText(text, language = "Arabic") {
         );
     }
 
-    // Long document: summarize each part one by one (local models handle one request at a time)
+    // Long document: summarize each part one by one
     const partials = [];
     for (let i = 0; i < chunks.length; i++) {
         console.log(`Summarizing part ${i + 1} of ${chunks.length}...`);
