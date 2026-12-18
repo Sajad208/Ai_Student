@@ -80,12 +80,20 @@ async function askModel(
     maxTokens = 2000
 ) {
     const apiKey = process.env.OPENROUTER_API_KEY;
-    const model =
-        process.env.OPENROUTER_MODEL || "meta-llama/llama-3.2-3b-instruct:free";
 
     if (!apiKey) {
         throw new Error("OPENROUTER_API_KEY is missing in environment variables");
     }
+
+    // قائمة الموديلات (يجرّب الأول، وإذا فشل أو غير متاح ينتقل تلقائياً للذي بعده)
+    const fallbackModels = process.env.OPENROUTER_MODELS
+        ? process.env.OPENROUTER_MODELS.split(",").map((m) => m.trim())
+        : [
+              "google/gemma-3-4b-it:free",
+              "qwen/qwen3-4b:free",
+              "meta-llama/llama-3.2-3b-instruct:free",
+              "openrouter/free",
+          ];
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -96,7 +104,7 @@ async function askModel(
             "X-Title": "StudyMate AI",
         },
         body: JSON.stringify({
-            model,
+            models: fallbackModels, // التبديل التلقائي بين الموديلات
             max_tokens: maxTokens,
             messages: [
                 { role: "system", content: systemPrompt },
@@ -113,7 +121,6 @@ async function askModel(
     const data = await response.json();
     return data.choices?.[0]?.message?.content?.trim() || "";
 }
-
 function systemPrompt(language) {
     return `You are an assistant that helps students study from their course material.
 - Write in ${language}. Keep technical terms in English when that helps.
