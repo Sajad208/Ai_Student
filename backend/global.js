@@ -366,14 +366,17 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
 
             // 2) Extract the text
             const text = await extractText(buffer, file.mime_type);
+            console.log(`Extracted ${text.length} chars from file ID ${id} (${file.mime_type})`);
 
             if (text.length < 50) {
+                console.warn(`File ID ${id} failed: text too short (${text.length} chars)`);
                 await setStatus(pool, id, "failed");
                 return res.status(422).json({
                     error: "no readable text found (scanned file or images only?)",
                 });
             }
             if (text.length > MAX_TOTAL_CHARS) {
+                console.warn(`File ID ${id} failed: text too long (${text.length} chars)`);
                 await setStatus(pool, id, "failed");
                 return res.status(413).json({ error: "document is too long to summarize" });
             }
