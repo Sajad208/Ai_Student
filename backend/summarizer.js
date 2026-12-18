@@ -86,14 +86,15 @@ async function askModel(
     }
 
     // قائمة الموديلات (يجرّب الأول، وإذا فشل أو غير متاح ينتقل تلقائياً للذي بعده)
-    const fallbackModels = process.env.OPENROUTER_MODELS
-        ? process.env.OPENROUTER_MODELS.split(",").map((m) => m.trim())
-        : [
-              "google/gemma-3-4b-it:free",
-              "qwen/qwen3-4b:free",
-              "meta-llama/llama-3.2-3b-instruct:free",
-              "openrouter/free",
-          ];
+   const fallbackModels = (
+        process.env.OPENROUTER_MODELS
+            ? process.env.OPENROUTER_MODELS.split(",").map((m) => m.trim())
+            : [
+                  "google/gemma-3-4b-it:free",
+                  "qwen/qwen3-4b:free",
+                  "openrouter/free",
+              ]
+    ).slice(0, 3);
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
