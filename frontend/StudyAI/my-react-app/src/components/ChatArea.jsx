@@ -17,12 +17,10 @@ function ChatArea({ selectedFileIds = [], studioTrigger = null }) {
   const [loading, setLoading] = useState(false);
   const [historyStartIndex, setHistoryStartIndex] = useState(0);
 
-  // عند تغيير الملفات المختارة: نُبقي المحادثة ظاهرة على الشاشة، لكن نبدأ سياقاً نظيفاً للـ AI من هذه النقطة
   useEffect(() => {
     setHistoryStartIndex(messages.length);
   }, [selectedFileIds.join(",")]);
 
-  // تنفيذ الأداة المختارة من Studio تلقائياً عند الضغط عليها
   useEffect(() => {
     if (studioTrigger && studioTrigger.text) {
       sendMessage(studioTrigger.text);

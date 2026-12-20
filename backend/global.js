@@ -17,7 +17,6 @@ const connect = require("./db.js");
 const { extractText, summarizeText, askModel, MAX_TOTAL_CHARS } = require("./summarizer.js");
 const app = express();
 
-// السماح لرابط Vercel ورابط التطوير المحلي بالاتصال
 app.use(cors({
     origin: [
         "https://studymateai-theta.vercel.app",
@@ -46,7 +45,6 @@ const ALLOWED_TYPES = {
 const ALLOWED_EXTS = [".pdf", ".docx", ".txt"];
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
-// multer keeps the file in memory, then we send it to Supabase
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_FILE_SIZE },
@@ -59,16 +57,13 @@ const upload = multer({
     },
 });
 
-// Update a file's processing status: uploaded / processing / done / failed
 const setStatus = (pool, id, status) =>
     pool.request()
         .input("id", sql.Int, id)
         .input("status", sql.VarChar, status)
         .query("UPDATE files SET status = @status WHERE id = @id");
 
-// ---------------------------------------------------------------
-// Auth middleware: reads "Authorization: Bearer <token>"
-// ---------------------------------------------------------------
+
 
 function auth(req, res, next) {
     const header = req.headers.authorization || "";
@@ -86,9 +81,7 @@ function auth(req, res, next) {
     }
 }
 
-// ---------------------------------------------------------------
-// Demo / test routes
-// ---------------------------------------------------------------
+
 
 app.get("/hello", (req, res) => {
     res.send("hello");
@@ -107,7 +100,6 @@ app.get("/test-db", async (req, res) => {
     }
 });
 
-// Never return password_hash
 app.get("/students", async (req, res) => {
     try {
         const pool = await getPool();
@@ -121,9 +113,7 @@ app.get("/students", async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Register / Login
-// ---------------------------------------------------------------
+
 
 app.post("/register", async (req, res) => {
     try {
@@ -212,7 +202,7 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     const storagePath = `${userId}/${randomUUID()}${ext}`;
 
     try {
-        // 1) Upload to Supabase Storage
+       
         const { error: uploadError } = await supabase.storage
             .from(BUCKET)
             .upload(storagePath, file.buffer, {
@@ -222,11 +212,9 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
 
         if (uploadError) throw uploadError;
 
-        // 2) Get the file URL (the bucket must be Public)
         const { data } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
         const fileUrl = data.publicUrl;
 
-        // 3) Save the record in SQL Server
         try {
             const pool = await getPool();
             const result = await pool.request()
@@ -253,7 +241,6 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
                 status: "uploaded",
             });
         } catch (dbError) {
-            // DB failed: remove the uploaded file so nothing is left orphaned
             console.error("SQL Insert Error:", dbError);
             await supabase.storage.from(BUCKET).remove([storagePath]);
             throw dbError;
@@ -264,7 +251,6 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     }
 });
 
-// List the logged-in user's files (newest first)
 app.get("/files", auth, async (req, res) => {
     try {
         const pool = await getPool();
@@ -284,7 +270,6 @@ app.get("/files", auth, async (req, res) => {
     }
 });
 
-// Delete a file (from Storage and from the database)
 app.delete("/files/:id", auth, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -294,7 +279,6 @@ app.delete("/files/:id", auth, async (req, res) => {
 
         const pool = await getPool();
 
-        // The user can only delete their own files
         const found = await pool.request()
             .input("id", sql.Int, id)
             .input("userId", sql.Int, req.user.id)
@@ -310,7 +294,6 @@ app.delete("/files/:id", auth, async (req, res) => {
             .remove([row.storage_path]);
         if (removeError) throw removeError;
 
-        // summaries are deleted automatically (ON DELETE CASCADE)
         await pool.request()
             .input("id", sql.Int, id)
             .query("DELETE FROM files WHERE id = @id");
@@ -333,7 +316,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
     try {
         const pool = await getPool();
 
-        // The user can only summarize their own files
         const found = await pool.request()
             .input("id", sql.Int, id)
             .input("userId", sql.Int, req.user.id)
@@ -354,7 +336,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
         await setStatus(pool, id, "processing");
 
         try {
-            // 1) Download the file directly from Supabase Storage
             const { data: blob, error: dlError } = await supabase.storage
                 .from(BUCKET)
                 .download(file.storage_path);
@@ -364,7 +345,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
             }
             const buffer = Buffer.from(await blob.arrayBuffer());
 
-            // 2) Extract the text
             const text = await extractText(buffer, file.mime_type);
 
             if (text.length < 50) {
@@ -378,10 +358,8 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
                 return res.status(413).json({ error: "document is too long to summarize" });
             }
 
-            // 3) Summarize with the model
             const summary = await summarizeText(text, language);
 
-            // 4) Save: keep one summary per file (replace the old one)
             await pool.request()
                 .input("fileId", sql.Int, id)
                 .query("DELETE FROM summaries WHERE file_id = @fileId");
@@ -411,7 +389,6 @@ app.post("/files/:id/summarize", auth, async (req, res) => {
     }
 });
 
-// Get the saved summary of a file
 app.get("/files/:id/summary", auth, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -442,9 +419,7 @@ app.get("/files/:id/summary", auth, async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Chat with Ollama (Selected Files + Interactive Study Tutor)
-// ---------------------------------------------------------------
+
 
 app.post("/chat", auth, async (req, res) => {
     try {
@@ -542,9 +517,7 @@ app.post("/chat", auth, async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Error handler (must stay after all routes): multer errors etc.
-// ---------------------------------------------------------------
+
 
 app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
@@ -581,7 +554,6 @@ app.get("/me", auth, async (req, res) => {
     }
 });
 
-// استخدام PORT ديناميكي متوافق مع Railway
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);

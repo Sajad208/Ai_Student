@@ -10,7 +10,6 @@
   z-index: 50;
 }
 
-/* LOGO */
 .logo {
   display: flex;
   align-items: center;
@@ -38,9 +37,7 @@
   letter-spacing: -0.3px;
 }
 
-/* SEARCH BAR */
 
-/* HEADER ACTIONS */
 .header-actions {
   display: flex;
   align-items: center;
@@ -86,7 +83,7 @@
   color: var(--primary);
 }
 
-/* USER DROPDOWN */
+
 .user-menu-wrapper {
   position: relative;
   display: inline-flex;
