@@ -4,7 +4,7 @@ const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000",
 });
 
-// Attach the token to every request automatically
+
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem("token");
 
@@ -15,7 +15,7 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
-// ---------- Auth ----------
+
 
 export function isLoggedIn() {
     return Boolean(localStorage.getItem("token"));
@@ -46,9 +46,7 @@ export function logout() {
     localStorage.removeItem("token");
 }
 
-// ---------- Files ----------
 
-// Upload a file
 export async function uploadFile(file) {
     const form = new FormData();
 
@@ -71,9 +69,7 @@ export async function deleteFile(id) {
     return data;
 }
 
-// ---------- Summaries ----------
 
-// language: "ar" or "en"
 export async function summarizeFile(id, language = "ar") {
     const { data } = await api.post(
         `/files/${id}/summarize`,

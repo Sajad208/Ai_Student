@@ -39,7 +39,6 @@ fetch(`${API_URL}/me`, {
       .catch((err) => console.error("Failed to fetch user info:", err));
   }, []);
 
-  // إغلاق القائمة عند الضغط خارجها
   useEffect(() => {
     function handleClickOutside(event) {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -53,7 +52,6 @@ fetch(`${API_URL}/me`, {
   return (
     <header className="header">
 
-      {/* LOGO */}
       <div className="logo">
         <div className="logo-icon">
           <GraduationCap size={30} />
@@ -62,12 +60,12 @@ fetch(`${API_URL}/me`, {
         <h2>StudyMate AI</h2>
       </div>
 
-      {/* SEARCH BAR */}
+     
       <div className="header-search">
       
       </div>
 
-      {/* HEADER ACTIONS */}
+    
       <div className="header-actions">
         <div className="user-menu-wrapper" ref={menuRef}>
           <button

@@ -36,7 +36,6 @@ button {
   cursor: pointer;
 }
 
-/* تخصيص شريط التمرير */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -55,12 +54,10 @@ button {
   background: #94a3b8;
 }
 
-/* إخفاء شريط الهاتف على الكمبيوتر */
 .mobile-bottom-nav {
   display: none;
 }
 
-/* تنسيق خاص بالهاتف والتابلت الصغير */
 @media (max-width: 768px) {
   .app {
     display: flex;
@@ -75,10 +72,9 @@ button {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding-bottom: 0; /* إلغاء المسافة البيضاء فوق الكيبورد */
+    padding-bottom: 0; 
   }
 
-  /* إخفاء الأقسام الثلاثة افتراضياً */
   .workspace > * {
     display: none !important;
     width: 100% !important;

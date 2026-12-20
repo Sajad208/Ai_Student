@@ -22,7 +22,6 @@ function Sidebar({
 
     if (!file) return;
 
-    // Check PDF extension and MIME type
     const isPDF =
       file.type === "application/pdf" ||
       file.name.toLowerCase().endsWith(".pdf");
@@ -35,7 +34,6 @@ function Sidebar({
 
     addDocument(file);
 
-    // Allow selecting the same file again
     event.target.value = "";
   }
 
@@ -69,7 +67,6 @@ function Sidebar({
         </button>
       </div>
 
-      {/* Hidden File Input */}
       <input
         type="file"
         accept=".pdf,application/pdf"

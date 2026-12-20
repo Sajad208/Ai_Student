@@ -31,7 +31,6 @@ function Login({ onSuccess }) {
 
   return (
     <div className="login-page-wrapper">
-      {/* شعار الموقع في الأعلى */}
       <div className="login-brand-header">
         <div className="login-brand-logo">
           <GraduationCap size={30} />
@@ -39,7 +38,6 @@ function Login({ onSuccess }) {
         <h1>StudyMate AI</h1>
       </div>
 
-      {/* بطاقة تسجيل الدخول */}
       <form className="login-card-box" onSubmit={handleSubmit}>
         <h2>{mode === "login" ? "Login" : "Create Account"}</h2>
 

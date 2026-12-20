@@ -17,7 +17,6 @@ const connect = require("./db.js");
 const { extractText, summarizeText, askModel, MAX_TOTAL_CHARS } = require("./summarizer.js");
 const app = express();
 
-// السماح لرابط Vercel ورابط التطوير المحلي بالاتصال
 app.use(cors({
     origin: [
         "https://studymateai-theta.vercel.app",
@@ -46,7 +45,6 @@ const ALLOWED_TYPES = {
 const ALLOWED_EXTS = [".pdf", ".docx", ".txt"];
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
-// multer keeps the file in memory, then we send it to Supabase
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_FILE_SIZE },
@@ -59,16 +57,13 @@ const upload = multer({
     },
 });
 
-// Update a file's processing status: uploaded / processing / done / failed
 const setStatus = (pool, id, status) =>
     pool.request()
         .input("id", sql.Int, id)
         .input("status", sql.VarChar, status)
         .query("UPDATE files SET status = @status WHERE id = @id");
 
-// ---------------------------------------------------------------
-// Auth middleware: reads "Authorization: Bearer <token>"
-// ---------------------------------------------------------------
+
 
 function auth(req, res, next) {
     const header = req.headers.authorization || "";
@@ -86,9 +81,6 @@ function auth(req, res, next) {
     }
 }
 
-// ---------------------------------------------------------------
-// Demo / test routes
-// ---------------------------------------------------------------
 
 app.get("/hello", (req, res) => {
     res.send("hello");
@@ -107,7 +99,7 @@ app.get("/test-db", async (req, res) => {
     }
 });
 
-// Never return password_hash
+
 app.get("/students", async (req, res) => {
     try {
         const pool = await getPool();
@@ -121,9 +113,7 @@ app.get("/students", async (req, res) => {
     }
 });
 
-// ---------------------------------------------------------------
-// Register / Login
-// ---------------------------------------------------------------
+
 
 app.post("/register", async (req, res) => {
     try {
@@ -212,7 +202,7 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     const storagePath = `${userId}/${randomUUID()}${ext}`;
 
     try {
-        // 1) Upload to Supabase Storage
+       
         const { error: uploadError } = await supabase.storage
             .from(BUCKET)
             .upload(storagePath, file.buffer, {
@@ -222,11 +212,11 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
 
         if (uploadError) throw uploadError;
 
-        // 2) Get the file URL (the bucket must be Public)
+       
         const { data } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
         const fileUrl = data.publicUrl;
 
-        // 3) Save the record in SQL Server
+      
         try {
             const pool = await getPool();
             const result = await pool.request()
@@ -253,7 +243,6 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
                 status: "uploaded",
             });
         } catch (dbError) {
-            // DB failed: remove the uploaded file so nothing is left orphaned
             console.error("SQL Insert Error:", dbError);
             await supabase.storage.from(BUCKET).remove([storagePath]);
             throw dbError;
@@ -264,7 +253,7 @@ app.post("/upload", auth, upload.single("file"), async (req, res) => {
     }
 });
 
-// List the logged-in user's files (newest first)
+
 app.get("/files", auth, async (req, res) => {
     try {
         const pool = await getPool();
@@ -284,7 +273,7 @@ app.get("/files", auth, async (req, res) => {
     }
 });
 
-// Delete a file (from Storage and from the database)
+
 app.delete("/files/:id", auth, async (req, res) => {
     try {
         const id = Number(req.params.id);

@@ -12,7 +12,6 @@
   overflow: hidden;
 }
 
-/* شعار الموقع أعلى البطاقة */
 .login-brand-header {
   display: flex;
   align-items: center;
@@ -43,7 +42,6 @@
   letter-spacing: -0.5px;
 }
 
-/* بطاقة تسجيل الدخول */
 .login-card-box {
   width: 100%;
   max-width: 400px;
